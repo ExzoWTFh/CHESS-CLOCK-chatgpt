@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<title>CHESS CLOCK</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#15171b;background:#f5f6f8;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:#f5f6f8;display:flex;flex-direction:column}
+button,input{font:inherit}
+.topbar{height:68px;padding:0 clamp(16px,4vw,48px);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e4e6eb;background:#fff}
+.brand{font-size:14px;font-weight:850;letter-spacing:.16em}.brand span{color:#6475ee}
+.top-actions{display:flex;gap:8px}
+.iconbtn{border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:10px 13px;cursor:pointer;color:#252832}
+main{width:min(1400px,100%);min-height:calc(100svh - 68px);margin:auto;padding:clamp(10px,2vw,22px);display:flex;flex-direction:column;gap:10px;flex:1}
+.statusbar{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#707581;font-size:13px}
+.pill{border:1px solid #e2e4e9;background:#fff;border-radius:999px;padding:8px 12px}
+.clock-shell{display:grid;grid-template-rows:1fr 1fr;gap:8px;flex:1;min-height:560px}
+.player{position:relative;overflow:hidden;border:0;border-radius:22px;min-height:260px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:manipulation;transition:transform .15s,box-shadow .2s}
+.player:active{transform:scale(.995)}
+.player.white{background:#fff;color:#111;box-shadow:0 8px 30px #18213a0d,inset 0 0 0 1px #e6e8ed}
+.player.black{background:#111318;color:#fff;box-shadow:0 8px 30px #18213a18}
+.player.active::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffd43b,#ff941f,#ffc83d,#ff9b24);background-size:300% 300%;animation:glow 3.2s ease-in-out infinite;pointer-events:none}
+.player.active::after{content:"";position:absolute;top:18px;right:18px;width:9px;height:9px;border-radius:50%;background:#08090b;animation:blink 1s steps(2,end) infinite}
+@keyframes glow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes blink{50%{opacity:.12}}
+.player-content{position:relative;z-index:1;text-align:center;pointer-events:none}
+.player.active{color:#17191e}.player.active .time{color:#1769f5}.player.active .player-name,.player.active .player-meta{color:#242424;opacity:.72}
+.time{font-size:clamp(64px,13vw,132px);font-weight:750;letter-spacing:-.075em;line-height:1;font-variant-numeric:tabular-nums;transition:color .2s}
+.player-name{font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.55;margin-top:14px;font-weight:700}
+.player-meta{font-size:12px;opacity:.5;margin-top:8px}
+.recent-moves{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:14px;max-width:min(94vw,680px)}
+.move-chip{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:58px;font-size:10px;line-height:1.2;padding:5px 7px;border-radius:9px;background:#17191e0d;color:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
+.move-bar-track{width:100%;height:4px;background:#77777730;border-radius:99px;overflow:hidden}
+.move-bar{height:100%;width:var(--bar,20%);background:#6475ee;border-radius:99px}
+.move-label{opacity:.82}
+.player.black .move-chip{background:#ffffff18}
+.player.active .move-chip{background:#17191e18;color:#17191e}
+.orientation-option{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:13px;font-weight:650;color:#343945}
+.orientation-option input{width:18px;height:18px;accent-color:#6475ee}
+.history-modal{max-height:min(82svh,700px);display:flex;flex-direction:column}
+.history-list{overflow:auto;display:flex;flex-direction:column;gap:7px;min-height:70px}
+.history-row{display:grid;grid-template-columns:52px 1fr 90px;gap:10px;align-items:center;padding:10px 12px;background:#f6f7f9;border-radius:10px;font-size:13px}
+.history-row.current{outline:2px solid #6475ee}
+.history-num{font-weight:800;color:#687082}.history-player{font-weight:650}.history-time{text-align:right;font-variant-numeric:tabular-nums;color:#535b6b}
+.history-empty{padding:18px;text-align:center;color:#8b909a;font-size:13px}
+.center-controls{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;padding:2px 0}
+.action{border:1px solid #e1e4ea;background:#fff;color:#20232a;border-radius:11px;padding:10px 15px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 5px #10182808}
+.action.primary{background:#242833;color:#fff;border-color:#242833}
+.action:disabled{opacity:.4;cursor:not-allowed}
+.footer{font-size:10px;color:#9297a2;text-align:center;padding:1px}
+.overlay{position:fixed;inset:0;background:#11182766;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+.overlay.open{display:flex}
+.modal{width:min(440px,100%);background:#fff;border-radius:22px;padding:24px;box-shadow:0 25px 80px #0003}
+.modal h2{margin:0 0 6px;font-size:21px}.sub{color:#777e8a;font-size:13px;margin:0 0 20px}
+.field{display:flex;flex-direction:column;gap:7px;margin:15px 0}.field label{font-size:13px;font-weight:700;color:#454a55}
+.field input{width:100%;border:1px solid #dfe2e8;border-radius:11px;padding:12px 13px;outline:none}
+.field input:focus,.field select:focus{border-color:#6475ee;box-shadow:0 0 0 3px #6475ee20}
+.rowfields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.presets{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 16px}
+.preset{border:1px solid #e3e5eb;background:#f8f9fb;border-radius:9px;padding:8px 11px;font-size:12px;cursor:pointer}
+.modal-actions{display:flex;gap:9px;margin-top:20px}.modal-actions button{flex:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#242833;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media(max-width:600px){.topbar{height:54px}.clock-shell{min-height:calc(100svh - 175px);gap:7px}.player{min-height:190px;border-radius:17px}.time{font-size:clamp(62px,19vw,112px)}main{min-height:calc(100svh - 54px);padding:8px;gap:7px}.statusbar{font-size:10px}.action{padding:9px 12px;font-size:12px}.center-controls{gap:6px}.footer{padding-bottom:4px}}
+@media(orientation:landscape) and (max-height:600px){main{min-height:calc(100svh - 54px)}.clock-shell{grid-template-columns:1fr 1fr;grid-template-rows:1fr;min-height:calc(100svh - 145px)}.player{min-height:180px}.time{font-size:clamp(50px,9vw,90px)}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">CHESS<span>·</span>CLOCK</div>
+  <div class="top-actions">
+    <button class="iconbtn" id="settingsBtn" title="Настройки">⚙</button>
+    <button class="iconbtn" id="soundBtn" title="Звук">🔊</button>
+    <button class="iconbtn" id="fullBtn" title="На весь экран">⛶</button>
+  </div>
+</header>
+<main>
+  <div class="statusbar">
+    <span class="pill" id="modeLabel">5 + 0 · Классика</span>
+    <span class="pill" id="movesLabel">Ходы: 0 — 0</span>
+  </div>
+  <section class="clock-shell" aria-label="Шахматные часы">
+    <button class="player black" id="blackSide" aria-label="Часы чёрных">
+      <div class="player-content"><div class="time" id="blackTime">05:00</div><div class="player-name">Чёрные</div><div class="player-meta" id="blackMeta">Нажмите после хода белых</div><div class="recent-moves" id="blackRecent"></div></div>
+    </button>
+    <button class="player white active" id="whiteSide" aria-label="Часы белых">
+      <div class="player-content"><div class="time" id="whiteTime">05:00</div><div class="player-name">Белые</div><div class="player-meta" id="whiteMeta">Ваш ход</div><div class="recent-moves" id="whiteRecent"></div></div>
+    </button>
+  </section>
+  <div class="center-controls">
+    <button class="action primary" id="pauseBtn">Пауза</button>
+    <button class="action" id="resetBtn">↻ Сбросить</button>
+    <button class="action" id="historyBtn">История · ход 1</button>
+  </div>
+  <div class="footer">Нажмите на свою половину после каждого хода · Пробел — пауза</div>
+</main>
+<div class="overlay" id="settingsOverlay">
+  <section class="modal">
+    <h2>Настройка часов</h2><p class="sub">Выберите контроль времени для партии.</p>
+    <div class="presets">
+      <button class="preset" data-main="1" data-extra="0">1 мин</button>
+      <button class="preset" data-main="3" data-extra="2">3 + 2</button>
+      <button class="preset" data-main="5" data-extra="0">5 мин</button>
+      <button class="preset" data-main="10" data-extra="0">10 мин</button>
+      <button class="preset" data-main="15" data-extra="10">15 + 10</button>
+      <button class="preset" data-main="30" data-extra="0">30 мин</button>
+    </div>
+    <div class="field">
+      <label for="timeControl">Режим времени</label>
+      <select id="timeControl" style="width:100%;border:1px solid #dfe2e8;border-radius:11px;padding:12px 13px;background:#fff;color:#20232a">
+        <option value="custom">Пользовательское время</option>
+        <option value="bullet">Пуля</option><option value="blitz">Блиц</option>
+        <option value="rapid">Рапид</option><option value="classical">Классика</option>
+      </select>
+    </div>
+    <div class="rowfields">
+      <div class="field"><label for="mainMinutes">Минуты</label><input id="mainMinutes" type="number" min="0" max="180" step="1" value="5"></div>
+      <div class="field"><label for="mainSeconds">Секунды</label><input id="mainSeconds" type="number" min="0" max="59" step="1" value="0"></div>
+      <div class="field"><label for="increment">Добавка за ход (сек)</label><input id="increment" type="number" min="0" max="600" value="0"></div>
+      <div class="field"><label for="delay">Задержка за ход (сек)</label><input id="delay" type="number" min="0" max="60" value="0"></div>
+    </div>
+    <div class="field"><label for="moveLimit">Лимит на один ход (сек, 0 — выкл.)</label><input id="moveLimit" type="number" min="0" max="3600" value="0"></div>
+    <label class="orientation-option"><input id="swapSides" type="checkbox"> Развернуть расположение: белые сверху, чёрные снизу</label>
+    <div class="modal-actions"><button class="action" id="cancelSettings">Отмена</button><button class="action primary" id="applySettings">Применить и начать</button></div>
+  </section>
+</div>
+<div class="overlay" id="historyOverlay">
+  <section class="modal history-modal">
+    <h2>История ходов</h2>
+    <p class="sub" id="historySummary">Текущий ход: 1 · Белые</p>
+    <div id="historyList" class="history-list"><div class="history-empty">Партия ещё не началась.</div></div>
+    <div class="modal-actions"><button class="action primary" id="closeHistory">Закрыть</button></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ let initial=300, increment=0, moveLimit=0, delay=0, delayLeft=0, remaining={white:300000,black:300000};
+ let active='white', running=false, paused=false, ended=false, lastTick=0, moveStarted=0, moves={white:0,black:0}, sound=true, raf=0, moveHistory=[], blackBottom=false;
+ const sides=['white','black'];
+ const fmt=ms=>{let s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60),r=s%60;return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0')};
+ function render(){
+  sides.forEach(side=>{
+   $(side+'Time').textContent=fmt(remaining[side]);
+   $(side+'Side').classList.toggle('active',active===side&&running&&!paused&&!ended);
+   $(side+'Meta').textContent=ended?(remaining[side]===0?'Время вышло':'Партия завершена'):(active===side?(paused?'Пауза':running?'Ваш ход':'Ожидание старта'):'Ожидает хода');
+  });
+  $('movesLabel').textContent=`Ходы: ${moves.white} — ${moves.black}`;
+  sides.forEach(side=>{
+   const recent=moveHistory.filter(m=>m.side!==side).slice(-3);
+   const maxElapsed=Math.max(1,...recent.map(m=>m.elapsed));
+   $(side+'Recent').innerHTML=recent.length?recent.map(m=>`<span class="move-chip"><span class="move-bar-track"><span class="move-bar" style="--bar:${Math.max(8,Math.round(m.elapsed/maxElapsed*100))}%"></span></span><span class="move-label">${m.fullMove}${m.side==='white'?'.':'...'} · ${m.time}</span></span>`).join(''):'<span class="move-chip">Ходы соперника появятся здесь</span>';
+  });
+  const currentMove=moves.white+moves.black+1;
+  $('historyBtn').textContent=`История · ход ${currentMove}`;
+  $('pauseBtn').textContent=paused||!running?'Продолжить':'Пауза';
+  $('pauseBtn').disabled=ended;
+ }
+ function beep(){if(!sound)return;try{let c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=720;g.gain.value=.045;o.start();o.stop(c.currentTime+.09)}catch(e){}}
+ function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1800)}
+ function stop(){running=false;paused=false;ended=true;cancelAnimationFrame(raf);render();beep();toast((active==='white'?'Белые':'Чёрные')+' проиграли по времени')}
+ function tick(now){
+  if(!running||paused||ended)return;
+  const dt=now-lastTick;lastTick=now;const used=Math.min(dt,delayLeft);delayLeft-=used;remaining[active]-=(dt-used);
+  if(moveLimit>0 && now-moveStarted>=moveLimit*1000){remaining[active]=Math.max(0,remaining[active]);}
+  if(remaining[active]<=0){remaining[active]=0;stop();return}
+  render();raf=requestAnimationFrame(tick);
+ }
+ function startClock(){if(ended)return;running=true;paused=false;lastTick=performance.now();moveStarted=lastTick;delayLeft=delay*1000;render();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+ function switchTurn(side){
+  if(ended)return;
+  if(!running){if(side!==active)return;startClock();return}
+  if(paused||side!==active)return;
+  const now=performance.now();
+  if(moveLimit>0 && now-moveStarted>moveLimit*1000){toast('Время на ход истекло');return}
+  const elapsed=Math.max(0,now-moveStarted-delay*1000);
+  const moveNumber=moves[active]+1;
+  moveHistory.push({side:active,number:moveNumber,fullMove:Math.ceil((moves.white+moves.black+1)/2),time:fmt(elapsed),elapsed});
+  remaining[active]+=increment*1000;moves[active]++;
+  active=active==='white'?'black':'white';moveStarted=now;lastTick=now;delayLeft=delay*1000;beep();render();
+ }
+ function applyOrientation(){
+  const shell=document.querySelector('.clock-shell'),black=$('blackSide'),white=$('whiteSide');
+  if(blackBottom){shell.appendChild(white);shell.appendChild(black);}
+  else{shell.appendChild(black);shell.appendChild(white);}
+ }
+ function reset(){cancelAnimationFrame(raf);remaining={white:initial*1000,black:initial*1000};active='white';running=false;paused=false;ended=false;delayLeft=0;moves={white:0,black:0};moveHistory=[];applyOrientation();render();toast('Часы сброшены')}
+ $('whiteSide').addEventListener('click',()=>switchTurn('white'));
+ $('blackSide').addEventListener('click',()=>switchTurn('black'));
+ $('pauseBtn').onclick=()=>{if(ended)return;if(!running){startClock();return}if(paused){startClock()}else{paused=true;cancelAnimationFrame(raf);render()}};
+ $('resetBtn').onclick=reset;
+ $('settingsBtn').onclick=()=>{$('mainMinutes').value=Math.floor(initial/60);$('mainSeconds').value=initial%60;$('increment').value=increment;$('delay').value=delay;$('moveLimit').value=moveLimit;$('timeControl').value='custom';$('swapSides').checked=blackBottom;$('settingsOverlay').classList.add('open')};
+ $('cancelSettings').onclick=()=>$('settingsOverlay').classList.remove('open');
+ $('applySettings').onclick=()=>{
+  let m=Number($('mainMinutes').value),sec=Number($('mainSeconds').value),i=Number($('increment').value),d=Number($('delay').value),l=Number($('moveLimit').value);
+  if(!Number.isInteger(m)||m<0||m>180||!Number.isInteger(sec)||sec<0||sec>59||m*60+sec<1||!Number.isFinite(i)||i<0||i>600||!Number.isFinite(d)||d<0||d>60||!Number.isFinite(l)||l<0||l>3600){toast('Проверьте значения');return}
+  initial=m*60+sec;increment=i;delay=d;moveLimit=l;blackBottom=$('swapSides').checked;
+  $('modeLabel').textContent=`${m}:${String(sec).padStart(2,'0')} + ${i}${d?' · задержка '+d+'с':''}`;
+  $('settingsOverlay').classList.remove('open');reset();
+ };
+ document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{
+  $('mainMinutes').value=b.dataset.main;$('mainSeconds').value=0;
+  $('increment').value=b.dataset.extra;$('delay').value=0;$('timeControl').value='custom';
+ });
+ const presetsByMode={bullet:[1,0],blitz:[5,0],rapid:[10,0],classical:[30,0]};
+ $('timeControl').onchange=()=>{
+  const v=$('timeControl').value;
+  if(v==='custom')return;
+  const [m,i]=presetsByMode[v];$('mainMinutes').value=m;$('mainSeconds').value=0;
+  $('increment').value=i;$('delay').value=0;
+ };
+ function openHistory(){
+  const total=moves.white+moves.black,current=Math.ceil((total+1)/2),toMove=active==='white'?'Белые':'Чёрные';
+  $('historySummary').textContent=`Текущий ход: ${current} · ${toMove}${ended?' · партия завершена':''}`;
+  const rows=moveHistory.map((m,i)=>`<div class="history-row ${i===moveHistory.length-1?'current':''}"><span class="history-num">${m.fullMove}${m.side==='white'?'.':'...'}</span><span class="history-player">${m.side==='white'?'Белые':'Чёрные'}</span><span class="history-time">${m.time}</span></div>`).join('');
+  $('historyList').innerHTML=rows||'<div class="history-empty">Партия ещё не началась. Время хода появится после переключения часов.</div>';
+  $('historyOverlay').classList.add('open');
+ }
+ $('historyBtn').onclick=openHistory;
+ $('closeHistory').onclick=()=>$('historyOverlay').classList.remove('open');
+ $('historyOverlay').addEventListener('click',e=>{if(e.target===$('historyOverlay'))$('historyOverlay').classList.remove('open')});
+ $('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent=sound?'🔊':'🔇';toast(sound?'Звук включён':'Звук выключен')};
+ $('fullBtn').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()};
+ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();$('pauseBtn').click()}if(e.key==='Escape'){$('settingsOverlay').classList.remove('open');$('historyOverlay').classList.remove('open')}});
+ render();
+})();
+</script>
+</body>
+</html>
